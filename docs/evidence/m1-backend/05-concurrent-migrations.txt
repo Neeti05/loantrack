@@ -1,0 +1,56 @@
+# Test 4: 3 concurrent migration runners against an empty database (2026-11-28T18:24:50+05:30)
+$ docker exec lt-m1-pg psql -U loantrack -d loantrack -c 'CREATE DATABASE loantrack_race;'
+CREATE DATABASE
+
+$ for i in 1 2 3; do POSTGRES_DB=loantrack_race python -m app.migrations & done; wait
+2026-11-28 18:24:51,052 INFO [pid 15345] loantrack.migrations: Waiting for migration lock (key=7270001)
+2026-11-28 18:24:51,053 INFO [pid 15346] loantrack.migrations: Waiting for migration lock (key=7270001)
+2026-11-28 18:24:51,056 INFO [pid 15345] loantrack.migrations: Migration lock acquired
+2026-11-28 18:24:51,067 INFO [pid 15347] loantrack.migrations: Waiting for migration lock (key=7270001)
+2026-11-28 18:24:51,087 INFO [pid 15345] loantrack.migrations: Applying migration 001_create_loans.sql
+2026-11-28 18:24:51,124 INFO [pid 15345] loantrack.migrations: Applying migration 002_seed_loans.sql
+2026-11-28 18:24:51,133 INFO [pid 15345] loantrack.migrations: Applied 2 migration(s): 001_create_loans.sql, 002_seed_loans.sql
+2026-11-28 18:24:51,135 INFO [pid 15345] loantrack.migrations: Migration lock released
+2026-11-28 18:24:51,135 INFO [pid 15346] loantrack.migrations: Migration lock acquired
+2026-11-28 18:24:51,141 INFO [pid 15346] loantrack.migrations: Schema up to date; no migrations to apply
+2026-11-28 18:24:51,160 INFO [pid 15346] loantrack.migrations: Migration lock released
+2026-11-28 18:24:51,173 INFO [pid 15347] loantrack.migrations: Migration lock acquired
+2026-11-28 18:24:51,197 INFO [pid 15347] loantrack.migrations: Schema up to date; no migrations to apply
+2026-11-28 18:24:51,200 INFO [pid 15347] loantrack.migrations: Migration lock released
+
+$ docker exec lt-m1-pg psql -U loantrack -d loantrack_race -c 'SELECT version, filename, applied_at FROM schema_migrations ORDER BY version;'
+ version |       filename       |          applied_at           
+---------+----------------------+-------------------------------
+       1 | 001_create_loans.sql | 2026-11-28 12:54:51.089271+00
+       2 | 002_seed_loans.sql   | 2026-11-28 12:54:51.125409+00
+(2 rows)
+
+
+$ docker exec lt-m1-pg psql -U loantrack -d loantrack_race -c 'SELECT count(*) AS seeded_loans FROM loans;'
+ seeded_loans 
+--------------
+            6
+(1 row)
+
+
+## Re-running is a no-op
+$ cd /home/kiit/Projects/loantrack/backend && POSTGRES_DB=loantrack_race .venv/bin/python -m app.migrations
+2026-11-28 18:24:52,530 INFO [pid 15373] loantrack.migrations: Waiting for migration lock (key=7270001)
+2026-11-28 18:24:52,540 INFO [pid 15373] loantrack.migrations: Migration lock acquired
+2026-11-28 18:24:52,544 INFO [pid 15373] loantrack.migrations: Schema up to date; no migrations to apply
+2026-11-28 18:24:52,546 INFO [pid 15373] loantrack.migrations: Migration lock released
+
+## Safety: a migration edited after being applied is refused (copy of migrations dir, 002 modified)
+$ POSTGRES_DB=loantrack_race MIGRATIONS_DIR=<copy with 002 edited> python -m app.migrations
+2026-11-28 18:25:10,155 INFO [pid 15462] loantrack.migrations: Waiting for migration lock (key=7270001)
+2026-11-28 18:25:10,157 INFO [pid 15462] loantrack.migrations: Migration lock acquired
+2026-11-28 18:25:10,160 INFO [pid 15462] loantrack.migrations: Migration lock released
+    raise MigrationError(
+__main__.MigrationError: Migration 002_seed_loans.sql was modified after being applied (checksum mismatch). Add a new migration instead.
+exit code: 1
+
+## Safety: a misnamed migration file is refused before touching the DB
+$ POSTGRES_DB=loantrack_race MIGRATIONS_DIR=<copy with 3_more.sql> python -m app.migrations
+    raise MigrationError(f"Bad migration filename (expected NNN_name.sql): {path.name}")
+__main__.MigrationError: Bad migration filename (expected NNN_name.sql): 3_more.sql
+exit code: 1

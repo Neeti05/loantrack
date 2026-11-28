@@ -1,0 +1,41 @@
+# Test 3: connection pooling (DB_POOL_MIN=1, DB_POOL_MAX=5) (2026-11-28T18:24:31+05:30)
+## Baseline, no load
+$ docker exec lt-m1-pg psql -U loantrack -d loantrack -c "SELECT count(*) FILTER (WHERE state='active') AS active, count(*) FILTER (WHERE state='idle') AS idle, count(*) AS total FROM pg_stat_activity WHERE application_name='loantrack-backend';"
+ active | idle | total 
+--------+------+-------
+      0 |    1 |     1
+(1 row)
+
+
+## Load: 400 GET /loans requests, 40 concurrent (xargs -P 40), sampling connections every 0.3s
+sample 1  active|idle|total = 0|3|5
+sample 2  active|idle|total = 0|1|5
+sample 3  active|idle|total = 1|2|5
+sample 4  active|idle|total = 0|4|5
+sample 5  active|idle|total = 0|5|5
+sample 6  active|idle|total = 0|4|5
+sample 7  active|idle|total = 0|2|5
+sample 8  active|idle|total = 0|5|5
+
+## HTTP status codes of the 400 requests
+    400 200
+
+## After load
+$ docker exec lt-m1-pg psql -U loantrack -d loantrack -c "SELECT count(*) FILTER (WHERE state='active') AS active, count(*) FILTER (WHERE state='idle') AS idle, count(*) AS total FROM pg_stat_activity WHERE application_name='loantrack-backend';"
+ active | idle | total 
+--------+------+-------
+      0 |    5 |     5
+(1 row)
+
+
+$ docker exec lt-m1-pg psql -U loantrack -d loantrack -c "SELECT pid, state, backend_start FROM pg_stat_activity WHERE application_name='loantrack-backend' ORDER BY pid;"
+ pid | state |         backend_start         
+-----+-------+-------------------------------
+  62 | idle  | 2026-11-28 12:53:21.95743+00
+ 124 | idle  | 2026-11-28 12:54:32.047024+00
+ 125 | idle  | 2026-11-28 12:54:32.173296+00
+ 126 | idle  | 2026-11-28 12:54:32.317893+00
+ 127 | idle  | 2026-11-28 12:54:32.386197+00
+(5 rows)
+
+

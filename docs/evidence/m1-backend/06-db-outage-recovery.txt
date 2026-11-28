@@ -1,0 +1,35 @@
+# Test 5: PostgreSQL outage AFTER startup; backend is never restarted (2026-11-28T18:25:32+05:30)
+backend uvicorn PID before: 14064
+before outage:   healthz=200 readyz=200 loans=200
+$ docker stop lt-m1-pg
+lt-m1-pg
+
+during outage:   healthz=200 readyz=503 loans=503
+$ curl -s localhost:8000/readyz
+{"status":"not ready","database":"database unreachable: PoolTimeout","served_by":"KIIT00001"}
+$ docker start lt-m1-pg
+lt-m1-pg
+
+after restart:   healthz=200 readyz=200 loans=200
+$ curl -s localhost:8000/loans | python3 -c 'import sys,json; print(len(json.load(sys.stdin)), "loans returned after DB restart")'
+8 loans returned after DB restart
+
+backend uvicorn PID after:  14064
+
+## Backend log lines during the outage window
+497:2026-11-28 18:25:40,723 WARNING loantrack.api: Database unavailable for GET /loans: PoolTimeout
+499:2026-11-28 18:25:41,139 WARNING psycopg.pool: error connecting in 'loantrack': connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused
+501:2026-11-28 18:25:41,241 WARNING psycopg.pool: error connecting in 'loantrack': connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused
+503:2026-11-28 18:25:41,371 WARNING psycopg.pool: error connecting in 'loantrack': connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused
+505:2026-11-28 18:25:42,144 WARNING psycopg.pool: error connecting in 'loantrack': connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused
+507:2026-11-28 18:25:42,429 WARNING psycopg.pool: error connecting in 'loantrack': connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused
+
+## CORRECTION (added 2026-11-28T18:27:06+05:30, after Test 5)
+# The PID printed above (14064) is the backgrounded wrapper subshell from
+# 'cd backend && nohup uvicorn ... &', not uvicorn itself (pgrep -f matched the
+# subshell's command line). The actual uvicorn process was PID 14066, a child of
+# that subshell. It stayed alive through Tests 1-5 without restarting, as this
+# ps output, taken after Test 5, shows:
+    PID    PPID     ELAPSED CMD
+  14066    2638       04:33 /home/kiit/Projects/loantrack/backend/.venv/bin/python3 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+# (etime = elapsed time since the process started.)
