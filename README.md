@@ -30,7 +30,9 @@ Browser → frontend (nginx, NodePort) → /api → backend (FastAPI, ClusterIP)
 ```
 backend/            FastAPI application
   app/              application code
-  migrations/       versioned SQL migrations (V001__*.sql, ...)
+  tests/            pytest suite
+db/
+  migrations/       versioned SQL migrations (001_*.sql, 002_*.sql, ...)
 frontend/           static UI + nginx config template
 k8s/                Kubernetes manifests
 scripts/            deployment automation
