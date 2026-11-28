@@ -1,0 +1,58 @@
+# pytest: unit + integration against PostgreSQL 16.16 on localhost:55432 (2026-11-28T18:28:53+05:30)
+$ python -m pytest -v
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /home/kiit/Projects/loantrack/backend/.venv/bin/python
+rootdir: /home/kiit/Projects/loantrack/backend
+plugins: anyio-4.16.0
+collecting ... collected 26 items
+
+tests/test_integration.py::test_readyz_reports_database_ok PASSED        [  3%]
+tests/test_integration.py::test_seed_data_present PASSED                 [  7%]
+tests/test_integration.py::test_create_loan_round_trip PASSED            [ 11%]
+tests/test_integration.py::test_concurrent_migration_runners_apply_each_migration_once PASSED [ 15%]
+tests/test_unit.py::test_discover_orders_by_version PASSED               [ 19%]
+tests/test_unit.py::test_discover_rejects_bad_filenames[1_short.sql] PASSED [ 23%]
+tests/test_unit.py::test_discover_rejects_bad_filenames[001-dash.sql] PASSED [ 26%]
+tests/test_unit.py::test_discover_rejects_bad_filenames[001_Upper.sql] PASSED [ 30%]
+tests/test_unit.py::test_discover_rejects_bad_filenames[abc_x.sql] PASSED [ 34%]
+tests/test_unit.py::test_discover_rejects_duplicate_versions PASSED      [ 38%]
+tests/test_unit.py::test_real_migrations_directory_is_valid PASSED       [ 42%]
+tests/test_unit.py::test_healthz_is_ok_without_touching_db PASSED        [ 46%]
+tests/test_unit.py::test_post_loans_rejects_invalid_input[override0] PASSED [ 50%]
+tests/test_unit.py::test_post_loans_rejects_invalid_input[override1] PASSED [ 53%]
+tests/test_unit.py::test_post_loans_rejects_invalid_input[override2] PASSED [ 57%]
+tests/test_unit.py::test_post_loans_rejects_invalid_input[override3] PASSED [ 61%]
+tests/test_unit.py::test_post_loans_rejects_invalid_input[override4] PASSED [ 65%]
+tests/test_unit.py::test_post_loans_rejects_invalid_input[override5] PASSED [ 69%]
+tests/test_unit.py::test_post_loans_rejects_invalid_input[override6] PASSED [ 73%]
+tests/test_unit.py::test_post_loans_rejects_invalid_input[override7] PASSED [ 76%]
+tests/test_unit.py::test_post_loans_rejects_invalid_input[override8] PASSED [ 80%]
+tests/test_unit.py::test_post_loans_rejects_invalid_input[override9] PASSED [ 84%]
+tests/test_unit.py::test_post_loans_rejects_missing_fields[borrower_name] PASSED [ 88%]
+tests/test_unit.py::test_post_loans_rejects_missing_fields[amount] PASSED [ 92%]
+tests/test_unit.py::test_post_loans_rejects_missing_fields[interest_rate] PASSED [ 96%]
+tests/test_unit.py::test_post_loans_rejects_missing_fields[term_months] PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/test_integration.py::test_readyz_reports_database_ok
+  /home/kiit/Projects/loantrack/backend/.venv/lib/python3.10/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 26 passed, 1 warning in 1.87s =========================
+
+# pytest with NO database reachable (DB_PORT=1): integration tests skip, unit tests pass
+$ DB_PORT=1 python -m pytest -rs -q
+ssss......................                                               [100%]
+=============================== warnings summary ===============================
+tests/test_unit.py::test_healthz_is_ok_without_touching_db
+  /home/kiit/Projects/loantrack/backend/.venv/lib/python3.10/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_integration.py:13: PostgreSQL not reachable
+SKIPPED [1] tests/test_integration.py:20: PostgreSQL not reachable
+SKIPPED [1] tests/test_integration.py:27: PostgreSQL not reachable
+SKIPPED [1] tests/test_integration.py:38: PostgreSQL not reachable
+22 passed, 4 skipped, 1 warning in 1.09s

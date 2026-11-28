@@ -1,0 +1,41 @@
+# Test 1a: backend started with NO PostgreSQL running (2026-11-28T18:22:57+05:30)
+$ docker ps --filter name=lt-m1-pg --format '{{.Names}}' | grep . || echo 'no postgres container'
+no postgres container
+
+$ curl -s -i http://127.0.0.1:8000/healthz
+HTTP/1.1 200 OK
+date: Sat, 28 Nov 2026 12:52:56 GMT
+server: uvicorn
+content-length: 57
+content-type: application/json
+x-served-by: KIIT00001
+x-app-version: 1.0.0
+
+{"status":"ok","version":"1.0.0","served_by":"KIIT00001"}
+$ curl -s -i http://127.0.0.1:8000/readyz
+HTTP/1.1 503 Service Unavailable
+date: Sat, 28 Nov 2026 12:52:57 GMT
+server: uvicorn
+content-length: 88
+content-type: application/json
+x-served-by: KIIT00001
+x-app-version: 1.0.0
+
+{"status":"not ready","database":"database startup in progress","served_by":"KIIT00001"}
+$ curl -s -i http://127.0.0.1:8000/loans
+HTTP/1.1 503 Service Unavailable
+date: Sat, 28 Nov 2026 12:52:57 GMT
+server: uvicorn
+content-length: 33
+content-type: application/json
+x-served-by: KIIT00001
+x-app-version: 1.0.0
+
+{"detail":"database unavailable"}
+$ grep -E 'starting|attempt' /home/kiit/Projects/loantrack/docs/evidence/m1-backend/backend.log
+2026-11-28 18:22:48,400 INFO loantrack.api: LoanTrack backend 1.0.0 starting on KIIT00001
+2026-11-28 18:22:48,404 WARNING loantrack.db: Database not available (attempt 1): connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused. Retrying in 1.1s
+2026-11-28 18:22:49,512 WARNING loantrack.db: Database not available (attempt 2): connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused. Retrying in 2.3s
+2026-11-28 18:22:51,801 WARNING loantrack.db: Database not available (attempt 3): connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused. Retrying in 4.9s
+2026-11-28 18:22:56,726 WARNING loantrack.db: Database not available (attempt 4): connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused. Retrying in 8.8s
+

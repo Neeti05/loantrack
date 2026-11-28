@@ -1,0 +1,32 @@
+# Test 6: outage LONGER than the pool's reconnect_timeout; no backend restart (2026-11-28T18:27:30+05:30)
+# Backend started with DB_POOL_RECONNECT_TIMEOUT=5 (default 300) so the pool
+# gives up its background reconnect attempt during this ~25s outage.
+$ ps -o pid,etime,cmd -p 16115
+    PID     ELAPSED CMD
+  16115       00:15 /home/kiit/Projects/loantrack/backend/.venv/bin/python3 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+before: 18:27:30 healthz=200 readyz=200 loans=200
+$ docker stop lt-m1-pg
+lt-m1-pg
+
+outage: 18:27:31 healthz=200 readyz=503 loans=503
+outage: 18:27:42 healthz=200 readyz=503 loans=503
+outage: 18:27:51 healthz=200 readyz=503 loans=503
+
+## Pool gave up its reconnect attempt during the outage:
+2026-11-28 18:27:36,262 WARNING psycopg.pool: reconnection attempt in pool 'loantrack' failed after 5.0 sec
+2026-11-28 18:27:36,263 WARNING psycopg.pool: reconnection attempt in pool 'loantrack' failed after 5.0 sec
+2026-11-28 18:27:47,327 WARNING psycopg.pool: reconnection attempt in pool 'loantrack' failed after 5.0 sec
+
+$ docker start lt-m1-pg
+lt-m1-pg
+
+after:  18:28:04 healthz=200 readyz=200 loans=200
+$ curl -s localhost:8000/loans | python3 -c 'import sys,json; print(len(json.load(sys.stdin)), "loans")'
+8 loans
+
+## Same process the whole time (etime keeps growing, PID unchanged):
+$ ps -o pid,etime,cmd -p 16115
+    PID     ELAPSED CMD
+  16115       00:50 /home/kiit/Projects/loantrack/backend/.venv/bin/python3 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+

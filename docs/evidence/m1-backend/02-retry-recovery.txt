@@ -1,0 +1,44 @@
+# Test 1b: start PostgreSQL while the backend keeps retrying (backend NOT restarted) (2026-11-28T18:23:14+05:30)
+$ docker run -d --name lt-m1-pg -e POSTGRES_USER=$POSTGRES_USER -e POSTGRES_PASSWORD=$POSTGRES_PASSWORD -e POSTGRES_DB=$POSTGRES_DB -p 127.0.0.1:55432:5432 postgres:16.16-alpine3.23
+a183b84bdae4df4a6840024a65ba51e7d69fc22ed5ef6482b3074fe1b3c90f70
+
+$ curl -s -i http://127.0.0.1:8000/readyz
+HTTP/1.1 200 OK
+date: Sat, 28 Nov 2026 12:53:22 GMT
+server: uvicorn
+content-length: 58
+content-type: application/json
+x-served-by: KIIT00001
+x-app-version: 1.0.0
+
+{"status":"ready","database":"ok","served_by":"KIIT00001"}
+$ grep -E 'attempt|Connected|igration|startup complete' /home/kiit/Projects/loantrack/docs/evidence/m1-backend/backend.log
+INFO:     Application startup complete.
+2026-11-28 18:22:48,404 WARNING loantrack.db: Database not available (attempt 1): connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused. Retrying in 1.1s
+2026-11-28 18:22:49,512 WARNING loantrack.db: Database not available (attempt 2): connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused. Retrying in 2.3s
+2026-11-28 18:22:51,801 WARNING loantrack.db: Database not available (attempt 3): connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused. Retrying in 4.9s
+2026-11-28 18:22:56,726 WARNING loantrack.db: Database not available (attempt 4): connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused. Retrying in 8.8s
+2026-11-28 18:23:05,555 WARNING loantrack.db: Database not available (attempt 5): connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused. Retrying in 8.7s
+2026-11-28 18:23:14,286 WARNING loantrack.db: Database not available (attempt 6): connection failed: connection to server at "127.0.0.1", port 55432 failed: Connection refused. Retrying in 9.3s
+2026-11-28 18:23:21,876 INFO loantrack.db: Connected to PostgreSQL at localhost:55432 (attempt 7)
+2026-11-28 18:23:21,877 INFO loantrack.migrations: Waiting for migration lock (key=7270001)
+2026-11-28 18:23:21,881 INFO loantrack.migrations: Migration lock acquired
+2026-11-28 18:23:21,910 INFO loantrack.migrations: Applying migration 001_create_loans.sql
+2026-11-28 18:23:21,940 INFO loantrack.migrations: Applying migration 002_seed_loans.sql
+2026-11-28 18:23:21,948 INFO loantrack.migrations: Applied 2 migration(s): 001_create_loans.sql, 002_seed_loans.sql
+2026-11-28 18:23:21,950 INFO loantrack.migrations: Migration lock released
+2026-11-28 18:23:21,970 INFO loantrack.db: Database startup complete; pool open (min=1, max=5)
+
+$ pgrep -f 'uvicorn app.main:app' | head -1  # same backend PID as before (14064 launcher / uvicorn child)
+14064
+
+
+## CORRECTION (added 2026-11-28T18:27:06+05:30, after Test 5)
+# The PID printed above (14064) is the backgrounded wrapper subshell from
+# 'cd backend && nohup uvicorn ... &', not uvicorn itself (pgrep -f matched the
+# subshell's command line). The actual uvicorn process was PID 14066, a child of
+# that subshell. It stayed alive through Tests 1-5 without restarting, as this
+# ps output, taken after Test 5, shows:
+    PID    PPID     ELAPSED CMD
+  14066    2638       04:33 /home/kiit/Projects/loantrack/backend/.venv/bin/python3 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+# (etime = elapsed time since the process started.)
