@@ -24,6 +24,7 @@ class Settings:
     db_password: str
     pool_min: int
     pool_max: int
+    pool_reconnect_timeout: float
     retry_initial_delay: float
     retry_max_delay: float
     migrations_dir: Path
@@ -40,6 +41,7 @@ class Settings:
             db_password=_env("POSTGRES_PASSWORD"),
             pool_min=int(_env("DB_POOL_MIN", "1")),
             pool_max=int(_env("DB_POOL_MAX", "5")),
+            pool_reconnect_timeout=float(_env("DB_POOL_RECONNECT_TIMEOUT", "300")),
             retry_initial_delay=float(_env("DB_RETRY_INITIAL_DELAY", "1")),
             retry_max_delay=float(_env("DB_RETRY_MAX_DELAY", "30")),
             migrations_dir=Path(_env("MIGRATIONS_DIR", str(_DEFAULT_MIGRATIONS_DIR))),

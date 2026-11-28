@@ -46,6 +46,10 @@ class Database:
             open=False,  # opened by the startup thread once the DB is reachable
             check=ConnectionPool.check_connection,
             timeout=5,  # max seconds a request waits for a free connection
+            # How long one background reconnect attempt keeps retrying before the
+            # pool gives up on it; later requests trigger fresh attempts, so a
+            # longer outage still recovers (verified in M1 evidence 07).
+            reconnect_timeout=settings.pool_reconnect_timeout,
             name="loantrack",
         )
 
